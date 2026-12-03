@@ -27,6 +27,15 @@ class Principal:
 
 
 def resolve_principal(workspace: Workspace, authorization: str | None) -> Principal:
+    if settings.procureflow_auth_mode == "oidc":
+        from pf_platform.security.oidc import OIDCPrincipalResolver
+
+        resolver = OIDCPrincipalResolver(
+            settings.procureflow_oidc_secret,
+            require_auth=True,
+        )
+        return resolver.resolve(workspace, authorization)
+
     if settings.procureflow_require_auth:
         expected = f"Bearer {settings.procureflow_api_token}"
         if authorization != expected:

@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     procureflow_cors_origins: str = "http://localhost:3000,http://localhost:3001"
     procureflow_require_auth: bool = False
     procureflow_api_token: str = "change-me-in-production"
+    procureflow_auth_mode: str = "demo"
+    procureflow_oidc_secret: str = "dev-secret"
     opa_url: str = ""
     opa_policy_path: str = "procureflow/decision"
     temporal_host: str = "localhost:7233"

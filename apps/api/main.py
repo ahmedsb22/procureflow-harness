@@ -11,14 +11,16 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 
-from apps.api.routers import admin, agents, approvals, audit, cases, invoices, policies, procurement
+from apps.api.routers import admin, agents, approvals, audit, cases, invoices, o2c, policies, procurement
 from domain.shared.errors import DomainError
 from pf_platform.database.models import Base
 from pf_platform.database.repositories import WorkspaceRepository
 from pf_platform.database.seed import seed
 from pf_platform.database.session import SessionLocal, engine, settings
+from pf_platform.observability.metrics import metrics
+from pf_platform.security.rate_limit import RateLimiter
 
 
 @asynccontextmanager
@@ -51,6 +53,17 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+_rate_limiter = RateLimiter()
+
+
+@app.middleware("http")
+async def rate_limit(request: Request, call_next):
+    client = request.client.host if request.client else "unknown"
+    if not _rate_limiter.check(client):
+        metrics.inc("rate_limited_total")
+        return JSONResponse(status_code=429, content={"error": "Too many requests", "code": "RATE_LIMITED"})
+    return await call_next(request)
 
 
 @app.exception_handler(DomainError)
@@ -87,6 +100,12 @@ def root() -> dict:
     }
 
 
+@app.get("/metrics", tags=["system"], response_class=PlainTextResponse)
+def prometheus_metrics() -> str:
+    metrics.inc("http_requests_total")
+    return metrics.render()
+
+
 for router in (
     cases.router,
     procurement.router,
@@ -95,6 +114,7 @@ for router in (
     agents.router,
     audit.router,
     policies.router,
+    o2c.router,
     admin.router,
 ):
     app.include_router(router, prefix="/api/v1")
