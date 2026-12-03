@@ -19,6 +19,30 @@ No API keys, database or Docker required. The reference build uses a determinist
 
 ---
 
+## Documentation
+
+Full documentation lives in [`documentation/`](documentation/README.md):
+
+| Guide | What it covers |
+| --- | --- |
+| [Getting Started](documentation/01-getting-started.md) | run locally, configure, first flow |
+| [Architecture](documentation/02-architecture.md) | five-plane separation, layers, state machines |
+| [Domain Model](documentation/03-domain-model.md) | entities, value objects, invariants |
+| [Financial Engine](documentation/04-financial-engine.md) | the deterministic three-way match |
+| [Governance & Security](documentation/05-governance-and-security.md) | policy, approvals, audit, threat model |
+| [Agent Concepts](documentation/06-agent-concepts.md) | planning, durable, memory, sandbox, A2A, MCP |
+| [API Reference](documentation/07-api-reference.md) | REST, MCP and A2A surfaces |
+| [Workflows](documentation/08-workflows.md) | P2P and O2C end to end |
+| [Engineering Harness](documentation/09-engineering-harness.md) | Plan → Release pipeline |
+| [Testing](documentation/10-testing.md) | suites and strategy |
+| [Deployment Roadmap](documentation/11-deployment-roadmap.md) | path to production |
+| [Technology Stack](documentation/13-tech-stack.md) | every tool, library and why |
+| [FAQ](documentation/12-faq.md) | troubleshooting |
+
+Architecture deep-dive: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Completion plan: [`docs/COMPLETION_PLAN.md`](docs/COMPLETION_PLAN.md).
+
+---
+
 ## The flagship scenario
 
 Seed data reproduces the case that matters in accounts payable:
@@ -109,6 +133,22 @@ Production backends (Temporal, pgvector/PostgreSQL, live LLM, VM isolation) are 
 ---
 
 ## Architecture
+
+```mermaid
+flowchart TD
+    U["Enterprise clients<br/>Web · Email · EDI · REST · ERP"] --> GW["API gateway · WAF · IAM"]
+    GW --> ING["Ingress & contract normalization"]
+    ING --> APP["Application layer<br/>ingest · pipeline · approvals · settlement"]
+    APP --> DOM["Domain core (framework-free)<br/>money · 3-way match · policy · approval · audit"]
+    APP --> AG["Agent runtime<br/>supervisor + specialists"]
+    AG --> MCP["MCP gateway · A2A"]
+    DOM --> DATA[("System of record<br/>SQLite / PostgreSQL")]
+    APP --> AUD["Audit chain + decision receipts"]
+    MCP --> ERP["ERPNext · CRM · Banking"]
+    DOM --> POL["Policy engine (OPA mirror)"]
+```
+
+The five planes — business state, reasoning state, authorization state, financial state and telemetry — stay strictly separated:
 
 ```
 Ingress / UI / API (Next.js route handlers + Zod contracts)
