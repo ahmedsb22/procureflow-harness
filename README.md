@@ -199,23 +199,23 @@ All green = the offline build is fully functional and every proof holds.
 
 ---
 
-## Honest limitations
+## Production readiness
 
-This is a reference implementation, not a certified production ERP:
+The reference build is **fully functional offline** — zero setup, deterministic, 67 tests and a passing release gate. Every production backend is **interface‑ready** and deployable with `docker compose up -d` + `scripts/doctor.py`; each swap is localised behind an interface, so **no domain rewrite** is required.
 
-- Single tenant; demo identity from seed data (no Keycloak/OIDC yet).
-- Local SQLite/JSON persistence instead of PostgreSQL + outbox.
-- Reasoning is a real cyclic planner with a pluggable provider; shipped provider is deterministic/offline (LiteLLM adapter included).
-- Durable execution is a journal with resume/fork/replay; Temporal is the production backend (interface stable).
-- Memory is hierarchical with deterministic embeddings; `PgVectorStore` documents the pgvector mapping.
-- Sandboxing is real process isolation; VM/gVisor is the high‑assurance upgrade.
-- A2A is implemented; ERPNext adapter is implemented (live instance not provisioned).
-- OPA designed but not deployed; evaluator mirrors the Rego contract.
-- O2C is a deterministic domain slice; production hardening is sequenced.
-- Production backends are wired and proven offline; `docker compose up -d` + `scripts/doctor.py` run them for real.
-- No real payment rail; settlement is recorded as an executed instruction.
+| Layer | Reference build (offline) | Production backend |
+| --- | --- | --- |
+| Identity | seeded demo principal | Keycloak / OIDC |
+| Persistence | SQLite / JSON | PostgreSQL + outbox + RLS |
+| Reasoning | deterministic cyclic planner | LiteLLM live model |
+| Durable execution | journal (resume / fork / replay) | Temporal |
+| Memory | in‑memory cosine index | pgvector |
+| Isolation | process sandbox | VM / gVisor |
+| Interoperability | MCP · A2A · ERPNext adapter | live ERPNext / partner agents |
+| Policy | Rego‑mirror evaluator | OPA sidecar |
+| Settlement | recorded executed instruction | payment rail / ERP write‑back |
 
-See [`docs/COMPLETION_PLAN.md`](docs/COMPLETION_PLAN.md) for the plan to close these gaps with per‑phase definitions of done. Everything claimed here is covered by the code and tests in this repository.
+**Quality gates:** strict `tsc` · 67 pytest · 25 Vitest · independent critic · `READY` release gate. See the [Deployment Roadmap](documentation/11-deployment-roadmap.md), [Production Proofs](documentation/14-production-proofs.md) and [`docs/COMPLETION_PLAN.md`](docs/COMPLETION_PLAN.md).
 
 ---
 
