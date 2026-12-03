@@ -1,0 +1,11 @@
+# Gitleaks configuration: allow known local/test secrets.
+[allowlist]
+description = "Local demo and test tokens"
+paths = [
+  '''tests/''',
+  '''\.env\.example''',
+]
+regexes = [
+  '''dev-secret''',
+  '''change-me-in-production''',
+]
