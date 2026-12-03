@@ -1,0 +1,22 @@
+{
+  "changeId": "CHG-2026-014",
+  "title": "Enforce payload-bound approval integrity on settlement",
+  "summary": "Approvals are hashed over the exact invoice version, supplier, PO, amount, currency, lines and policy version. Settlement recomputes the hash and refuses to execute against stale or modified payloads.",
+  "riskLevel": "HIGH",
+  "affectedDomains": ["accounts_payable", "approvals", "audit"],
+  "affectedComponents": ["approval_binding", "settlement_service", "policy_evaluator"],
+  "requiredPermissions": ["invoices.read", "approvals.decide", "payments.execute"],
+  "financialPolicyChanges": false,
+  "acceptanceTests": [
+    "exact_three_way_match",
+    "price_variance_escalation",
+    "over_receipt_blocked",
+    "duplicate_invoice_blocked",
+    "approval_invalidated_on_payload_change",
+    "settlement_idempotency",
+    "audit_chain_tamper_detection"
+  ],
+  "requiresHumanApproval": true,
+  "approvedBy": "A. Okafor · Head of Finance Systems",
+  "approvedAt": "2026-12-01T09:40:00.000Z"
+}
