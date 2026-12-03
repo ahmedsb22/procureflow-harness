@@ -215,7 +215,11 @@ The reference build is **fully functional offline** — zero setup, deterministi
 | Policy | Rego‑mirror evaluator | OPA sidecar |
 | Settlement | recorded executed instruction | payment rail / ERP write‑back |
 
-**Quality gates:** strict `tsc` · 67 pytest · 25 Vitest · independent critic · `READY` release gate. See the [Deployment Roadmap](documentation/11-deployment-roadmap.md), [Production Proofs](documentation/14-production-proofs.md) and [`docs/COMPLETION_PLAN.md`](docs/COMPLETION_PLAN.md).
+**Quality gates:** strict `tsc` · 80 pytest · 25 Vitest · independent critic · `READY` release gate.
+
+**Also implemented (offline, tested):** OIDC/Keycloak JWT verification · transactional outbox + broker · per-client rate limiting · Prometheus `/metrics` · O2C API + DSO KPI · model routing + golden-set eval runner + injection cases · CI (ruff + pytest + tsc + vitest + harness + gitleaks) · Hypothesis property tests · k6 load script.
+
+See the [Deployment Roadmap](documentation/11-deployment-roadmap.md), [Production Proofs](documentation/14-production-proofs.md) and [`docs/COMPLETION_PLAN.md`](docs/COMPLETION_PLAN.md).
 
 ---
 
