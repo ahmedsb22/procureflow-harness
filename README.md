@@ -1,134 +1,25 @@
-# ProcureFlow Harness
+# ProcureFlow‑Harness
 
-**Governed, auditable agent harness for enterprise Procure-to-Pay and Order-to-Cash operations.**
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Node](https://img.shields.io/badge/Node-20%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Tests](https://img.shields.io/badge/tests-67%20passing-brightgreen)](#verification)
+[![Harness](https://img.shields.io/badge/release%20gate-READY-2ea44f)](#engineering-harness)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-ProcureFlow is not another "chat with your invoices" demo. It is a working reference for the hard part of enterprise agents: letting probabilistic reasoning investigate a case while **deterministic engines calculate, versioned policy authorises, humans approve, and an append-only audit chain proves what happened**.
+**Governed, auditable agent harness for enterprise Procure‑to‑Pay (P2P) and Order‑to‑Cash (O2C).**
 
-The repository ships a complete vertical slice:
+ProcureFlow is **not** another “chat with your invoices” demo. It is a working reference for the hard part of enterprise agents: letting probabilistic reasoning investigate a case while **deterministic engines calculate, versioned policy authorises, humans approve, and an append‑only audit chain proves what happened**.
 
-- supplier invoice ingestion → extraction evidence → supplier/compliance verification → **three-way match** → policy decision → human gate → idempotent settlement → **signed decision receipt**;
-- a full enterprise UI (executive dashboard, invoice workspace, approval center, agent traces, policy registry, audit explorer, engineering harness);
-- a self-verifying delivery pipeline (`Plan → Build → Test → Review → Release`) that runs real checks over this codebase.
-
-```bash
-npm install
-npm run dev          # http://localhost:3000
-```
-
-No API keys, database or Docker required. The reference build uses a deterministic offline reasoning provider and a local JSON system-of-record, so every demo is reproducible.
+> The model is the least‑trusted component in the system.
 
 ---
 
-## Documentation
+## Why enterprises adopt it
 
-Full documentation lives in [`documentation/`](documentation/README.md):
-
-| Guide | What it covers |
-| --- | --- |
-| [Getting Started](documentation/01-getting-started.md) | run locally, configure, first flow |
-| [Architecture](documentation/02-architecture.md) | five-plane separation, layers, state machines |
-| [Domain Model](documentation/03-domain-model.md) | entities, value objects, invariants |
-| [Financial Engine](documentation/04-financial-engine.md) | the deterministic three-way match |
-| [Governance & Security](documentation/05-governance-and-security.md) | policy, approvals, audit, threat model |
-| [Agent Concepts](documentation/06-agent-concepts.md) | planning, durable, memory, sandbox, A2A, MCP |
-| [API Reference](documentation/07-api-reference.md) | REST, MCP and A2A surfaces |
-| [Workflows](documentation/08-workflows.md) | P2P and O2C end to end |
-| [Engineering Harness](documentation/09-engineering-harness.md) | Plan → Release pipeline |
-| [Testing](documentation/10-testing.md) | suites and strategy |
-| [Deployment Roadmap](documentation/11-deployment-roadmap.md) | path to production |
-| [Technology Stack](documentation/13-tech-stack.md) | every tool, library and why |
-| [FAQ](documentation/12-faq.md) | troubleshooting |
-
-Architecture deep-dive: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Completion plan: [`docs/COMPLETION_PLAN.md`](docs/COMPLETION_PLAN.md).
-
----
-
-## The flagship scenario
-
-Seed data reproduces the case that matters in accounts payable:
-
-| PO-2026-0142 | Ordered | Received | Invoiced |
-| --- | ---: | ---: | ---: |
-| HX-220 aluminium housing @ €45.00 | 200 | 180 | 200 @ €50.00 |
-| HX-SK seal kit @ €12.00 | 250 | 250 | 250 @ €10.00 |
-
-The supplier invoices **€12,500 net** against an accepted value of **€11,100**. The platform:
-
-1. ingests the document and records extraction confidence + evidence references;
-2. verifies supplier KYB/compliance and the framework agreement;
-3. runs the deterministic engine: `accepted = min(ordered, received)`, expected `€11,100`, exposure `€1,400`, price variance `+11.11% / −16.67%`;
-4. retrieves the applicable policy clause and drafts a credit-note recommendation;
-5. escalates to a **FINANCE_MANAGER** gate with a payload hash bound to invoice v1;
-6. refuses to settle until a human decides;
-7. on approval, executes **one** payment via an idempotency key and seals a decision receipt into the hash chain.
-
-Open **Invoice workspace → INV-2026-8852**, then **Approval center**.
-
-Then try the integrity demo: open `src/app/api/approvals/[id]/decide/route.ts` behaviour in the UI, or run the test suite — modifying the invoice after approval invalidates the approval (`APPROVAL_BINDING_INVALIDATED`) and writes nothing.
-
----
-
-## What is actually implemented
-
-### Financial core (deterministic, no LLM arithmetic)
-
-- Integer minor-unit money (`€` stored as cents — never floats).
-- Line-level three-way reconciliation: accepted quantity, expected value, price variance %, quantity variance, exposure, tolerance, blockers (`OVER_RECEIPT`, `CURRENCY_MISMATCH`).
-- Partial deliveries, split receipts across multiple GRNs, duplicate invoice detection, currency validation.
-- Policy-as-code evaluator with structured outcomes (`ALLOW` / `REQUIRE_APPROVAL` / `DENY`), reason codes, required roles and human-readable checks.
-- Versioned, tenant-scoped threshold bundles (auto-approve cap, manager/exec gates, tolerance, approval TTL) — no hardcoded amounts in the evaluator.
-
-### Governance & execution
-
-- Approval payload hash over invoice id, version, supplier, PO, amount, currency, lines and policy version.
-- Maker-checker decision endpoint with server-side role resolution (the browser cannot claim a role).
-- Approval expiry, rejection, and automatic invalidation when the transaction changes.
-- Idempotent settlement (`settle:<invoiceId>:v<version>`) — retries and duplicate events cannot double-pay.
-- Hash-chained audit events (`sha256(seq | prevHash | tenant | type | canonical(payload))`) with a live verifier.
-- Decision receipts covering the invoice hash, match, policy version/outcome, approval, payment and agent run.
-
-### Agent harness
-
-- Supervised pipeline: Triage → Supplier & Compliance → Document Intelligence → Three-way Match → Exception → Governance → Supervisor.
-- Typed stages with tool calls, durations, evidence references, token/cost accounting and run status (`COMPLETED` / `ESCALATED` / `BLOCKED`).
-- Capability registry: allowed and forbidden tools per agent, rendered in the Agent Control Center.
-- Pluggable reasoning provider boundary (`src/agents/provider.ts`). The reference provider is deterministic and offline; a LiteLLM adapter can be registered without touching orchestration or guardrails.
-- **Scoped MCP gateway** (`apps/mcp_gateway`): a standalone FastAPI app exposing five narrow tools (`get_purchase_order`, `get_goods_receipt`, `get_supplier_profile`, `create_purchase_order_draft`, `request_finance_approval`) with strict `extra="forbid"` schemas, explicit tenant scope, role-gated idempotent writes and audit logging. No unrestricted tools; the handlers reuse the same domain services as the REST API.
-- Agent activity is observable; financial execution is not in the reasoning loop.
-
-### Product surface
-
-| Route | Purpose |
-| --- | --- |
-| `/` | Executive KPIs, spend trend, guardrails, live case queue, agent activity |
-| `/procurement` | POs, goods receipts, accepted value, supplier readiness |
-| `/invoices` | Filterable case queue + invoice ingestion dialog (editable lines to create real variances) |
-| `/invoices/[id]` | Full case workspace: match table, recommendation, trace, policy checks, approval binding, audit trail |
-| `/approvals` | Evidence packet + maker-checker decision, immutable decision log |
-| `/agents` | Run index, full stage trace with tool payloads, capability registry |
-| `/policies` | Active bundle, invariants, version history, read-only policy simulator |
-| `/audit` | Event ledger, payload inspection, one-click chain verification |
-| `/harness` | Plan → Build → Test → Review → Release artifacts and release gate |
-
-The UI is server-rendered React (Next.js App Router) with zero charting dependencies — all charts are hand-built SVG. Designed as a dark enterprise control room: dense, calm, keyboard-friendly and readable under load.
-
----
-
-## AI agent concept coverage
-
-| Concept | Implementation | Status |
-| --- | --- | --- |
-| Planning & cyclic reasoning | `pf_platform/planning` — ReAct loop, replan-on-observation, loop guard, provider boundary (deterministic + LiteLLM) | Implemented |
-| Durable execution & time-travel | `pf_platform/durable` — journal, checkpoint/resume, fork, replay | Implemented |
-| Multi-tier memory | `pf_platform/memory` — working/episodic/semantic, effective-date retrieval, pgvector adapter shape | Implemented |
-| Sandboxing | `pf_platform/sandbox` — process isolation, timeout, output cap, rlimits | Implemented |
-| Agent-to-Agent (A2A) | `pf_platform/a2a` — envelope, agent card, server + client, idempotency | Implemented |
-| Human-in-the-loop | approvals domain + UI | Implemented |
-| Policy guardrails | `pf_platform/policies` (Rego mirror) | Implemented |
-| Auditability | hash-chained events + verifier | Implemented |
-| MCP interoperability | `apps/mcp_gateway` (5 scoped tools) | Implemented |
-
-Production backends (Temporal, pgvector/PostgreSQL, live LLM, VM isolation) are the deployment targets documented in `docs/COMPLETION_PLAN.md`; the interfaces are in place so each swap is localised.
+- **Financial correctness by construction** — integer minor‑unit money, deterministic three‑way match, idempotent settlement. No LLM arithmetic, ever.
+- **Trust by design** — payload‑bound maker‑checker approvals, OPA‑style policy, hash‑chained audit receipts, tenant isolation.
+- **A harness, not a prompt** — durable execution, hierarchical memory, sandboxing, MCP/A2A interoperability and a self‑verifying `Plan → Build → Test → Review → Release` pipeline.
 
 ---
 
@@ -148,27 +39,139 @@ flowchart TD
     DOM --> POL["Policy engine (OPA mirror)"]
 ```
 
-The five planes — business state, reasoning state, authorization state, financial state and telemetry — stay strictly separated:
+### The flagship flow (invoice → governed settlement)
 
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant API as FastAPI
+    participant P as Pipeline
+    participant M as Match engine
+    participant POL as Policy
+    participant H as Human
+    participant S as Settlement
+    participant A as Audit chain
+    C->>API: POST /api/v1/invoices
+    API->>P: run pipeline
+    P->>M: three_way_match
+    M-->>P: MatchResult (variance)
+    P->>POL: evaluate
+    POL-->>P: REQUIRE_APPROVAL
+    P->>A: approval.requested
+    P-->>C: 201 PENDING_APPROVAL
+    C->>API: POST /approvals/{id}/decide
+    API->>H: verify role + payload hash
+    H-->>API: APPROVED
+    API->>S: settle (idempotent)
+    S->>A: decision.receipt
+    S-->>C: PAID + paymentReference
 ```
-Ingress / UI / API (Next.js route handlers + Zod contracts)
-        │
-Application layer (ingestion · supervised agent pipeline · approvals · settlement)
-        │
-Domain core (money · three-way match · policy · approval binding · audit chain)   ← framework-free
-        │
-Infrastructure (JSON system-of-record adapter · seed fixtures)
+
+Five planes stay strictly separated: **business state · reasoning state · authorization state · financial state · telemetry**.
+
+---
+
+## The flagship scenario
+
+Seed data reproduces the case that matters in accounts payable:
+
+| PO‑2026‑0142 | Ordered | Received | Invoiced |
+| --- | ---: | ---: | ---: |
+| HX‑220 aluminium housing @ €45.00 | 200 | 180 | 200 @ €50.00 |
+| HX‑SK seal kit @ €12.00 | 250 | 250 | 250 @ €10.00 |
+
+The supplier invoices **€12,500 net** against an accepted value of **€11,100**. The platform:
+
+1. ingests the document and records extraction confidence + evidence references;
+2. verifies supplier KYB/compliance and the framework agreement;
+3. runs the deterministic engine — `accepted = min(ordered, received)` → expected **€11,100**, exposure **€1,400**, price variance **+11.11% / −16.67%**;
+4. retrieves the applicable policy clause and drafts a credit‑note recommendation;
+5. escalates to a **FINANCE_MANAGER** gate with a payload hash bound to invoice v1;
+6. **refuses to settle** until a human decides;
+7. on approval, executes **one** payment via an idempotency key and seals a decision receipt into the hash chain.
+
+Open **Invoice workspace → INV‑2026‑8852**, then **Approval center**. Modify the invoice after approval and the approval is invalidated (`APPROVAL_BINDING_INVALIDATED`) — nothing is written.
+
+---
+
+## Quick start
+
+```bash
+npm install
+npm run dev          # http://localhost:3000
 ```
 
-Hard rules enforced by the harness:
+```bash
+python -m venv .venv && .venv\Scripts\activate   # Windows
+pip install -e ".[dev]"
+uvicorn apps.api.main:app --reload --port 8000   # http://localhost:8000/docs
+```
 
-- `src/domain/**` imports no framework, application or infrastructure code.
-- Financial calculations exist only in `src/domain/reconciliation.ts`.
-- Only `src/application/settlement.ts` writes a payment.
-- Approvals are re-verified against current invoice state inside the execution boundary.
-- API input is schema-validated before it touches domain state.
+**No API keys, database or Docker required.** The reference build uses a deterministic offline reasoning provider and local SQLite/JSON storage, so every demo is reproducible.
 
-See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for bounded contexts, state machines, invariants, data model, the production migration path (Temporal, PostgreSQL, OPA, MCP) and the threat model.
+---
+
+## What is implemented
+
+| Area | Highlights |
+| --- | --- |
+| **Financial core** | integer money · line‑level 3‑way match · partial deliveries · duplicate detection · currency blockers |
+| **Governance** | payload‑bound approvals · maker‑checker · expiry/invalidation · idempotent settlement · hash‑chained audit + verifier |
+| **Agent harness** | supervised 7‑stage pipeline · capability registry · pluggable provider (deterministic \| LiteLLM) |
+| **Interoperability** | scoped **MCP gateway** (5 tools) · **A2A** envelope/peer · **ERPNext** adapter |
+| **Agent concepts** | planning/cyclic · durable (resume/fork/replay) · memory (episodic/semantic) · sandbox · A2A |
+| **O2C** | credit check · reservation · fulfilment · invoicing · collections (deterministic slice) |
+| **Product surface** | 9‑route Next.js control room (dashboard, invoices, approvals, agents, policies, audit, harness) |
+
+### AI‑agent concept coverage
+
+| Concept | Where | Status |
+| --- | --- | --- |
+| Planning & cyclic reasoning | `pf_platform/planning` | ✅ |
+| Durable execution & time‑travel | `pf_platform/durable` | ✅ |
+| Multi‑tier memory | `pf_platform/memory` | ✅ |
+| Sandboxing | `pf_platform/sandbox` | ✅ |
+| Agent‑to‑Agent (A2A) | `pf_platform/a2a` | ✅ |
+| MCP interoperability | `apps/mcp_gateway` | ✅ |
+| Human‑in‑the‑loop · policy · audit | approvals / policies / compliance | ✅ |
+
+---
+
+## Documentation
+
+Full guides live in [`documentation/`](documentation/README.md):
+
+| Guide | Covers |
+| --- | --- |
+| [Getting Started](documentation/01-getting-started.md) | run, configure, first flow |
+| [Architecture](documentation/02-architecture.md) | planes, layers, state machines |
+| [Domain Model](documentation/03-domain-model.md) | entities, invariants (UML class + ER) |
+| [Financial Engine](documentation/04-financial-engine.md) | the deterministic match |
+| [Governance & Security](documentation/05-governance-and-security.md) | policy, approvals, audit, threat model |
+| [Agent Concepts](documentation/06-agent-concepts.md) | planning, durable, memory, sandbox, A2A, MCP |
+| [API Reference](documentation/07-api-reference.md) | REST · MCP · A2A |
+| [Workflows](documentation/08-workflows.md) | P2P and O2C |
+| [Engineering Harness](documentation/09-engineering-harness.md) | Plan → Release |
+| [Testing](documentation/10-testing.md) | suites and strategy |
+| [Deployment Roadmap](documentation/11-deployment-roadmap.md) | path to production |
+| [Technology Stack](documentation/13-tech-stack.md) | every tool and why |
+| [Production Proofs](documentation/14-production-proofs.md) | O2C · ERPNext · live‑LLM |
+| [FAQ](documentation/12-faq.md) | troubleshooting |
+
+Deep dives: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/COMPLETION_PLAN.md`](docs/COMPLETION_PLAN.md).
+
+---
+
+## Tech stack (abridged)
+
+`Next.js 15 · React 19 · TypeScript 5.7 · Tailwind` — product surface
+`Python 3.12 · FastAPI · Pydantic v2 · SQLAlchemy 2` — domain + service
+`SQLite → PostgreSQL · pgvector · Redis · RabbitMQ` — data
+`OPA · Keycloak · OpenTelemetry · Langfuse` — governance & ops
+`Temporal · LiteLLM · MCP · A2A · ERPNext` — production backends (interface‑ready)
+
+**Why two languages?** TypeScript is the verbose UI/product surface; Python is the dense framework‑free domain and service. They implement the **same deterministic rules** and the harness enforces parity — a deliberate two‑runtime mirror, not duplication.
 
 ---
 
@@ -178,15 +181,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for bounded contexts, state m
 npm run harness
 ```
 
-The command is a real gate, not a mock:
-
-1. **Plan** — validates a typed `change_plan.json` (risk, affected domains, permissions, acceptance tests, human sign-off).
-2. **Build** — runs strict `tsc --noEmit` and scans domain imports for architecture violations.
-3. **Test** — runs the deterministic Vitest suite (financial fixtures, approval invalidation, idempotency, tamper detection).
-4. **Review** — independent deterministic critic checks approval binding, idempotency, audit recomputation, externalised thresholds and input validation.
-5. **Release** — certifies `READY` only when all gates pass and the plan has human approval. Artifacts are written to `.artifacts/<changeId>/`.
-
-The AI can prepare a release; it cannot grant itself permission to deploy.
+A real gate, not a mock: **Plan** (typed `change_plan.json`) → **Build** (`tsc` + import scan) → **Test** (deterministic Vitest) → **Review** (independent critic) → **Release** (`READY` only if all pass + human sign‑off). Artifacts land in `.artifacts/<changeId>/`. The AI can prepare a release; it cannot grant itself permission to deploy.
 
 ---
 
@@ -194,43 +189,13 @@ The AI can prepare a release; it cannot grant itself permission to deploy.
 
 ```bash
 npm run typecheck   # strict TypeScript
-npm run test        # deterministic domain + governance suite
-npm run harness     # full Plan → Release pipeline
-npm run build       # production build
+npm run test        # Vitest domain + governance suite
+npm run harness     # Plan → Release pipeline
+pytest              # 67 Python tests (domain, API, MCP, concepts, O2C, ERPNext, live-LLM)
+python scripts/doctor.py   # production backend reachability
 ```
 
----
-
-## Design decisions
-
-| Decision | Why |
-| --- | --- |
-| Integer minor units, `Decimal`-equivalent discipline | Financial totals must never drift through floating point. |
-| Deterministic match before any model call | An LLM may *explain* a variance; it may never compute one. |
-| Policy returns structured decisions | Execution logic branches on data, not prompt compliance. |
-| Approval bound to a payload hash + invoice version | Prevents the classic "approved yesterday, modified today" exploit. |
-| Idempotency key per settlement | At-least-once delivery becomes effectively-once financial execution. |
-| Audit chain in the domain | Tamper evidence is a product feature, not logging. |
-| JSON repo with an explicit `Database` contract | Zero-setup demo; PostgreSQL repositories can replace it without touching application/domain code. |
-| Offline deterministic provider | Reproducible demos, tests and evaluations without secrets. |
-
----
-
-## Repository layout
-
-```
-src/                   Next.js product surface (UI + TypeScript domain/application core)
-tests/                 financial, policy, approval and audit invariant suites (Vitest)
-dev-harness/           plan contracts + Plan → Release CLI
-docs/                  architecture, completion plan, security posture, contribution guide
-
-apps/api/              FastAPI service (REST) over the same domain core
-apps/agent_worker/     supervised agent pipeline (Python mirror)
-apps/mcp_gateway/      scoped MCP tool gateway (5 tools, tenant-isolated)
-apps/workflow_worker/  Temporal workflows/activities (scaffolded)
-domain/                framework-free Python domain (accounts_payable, approvals, compliance)
-pf_platform/           database, security, policies, observability adapters
-```
+All green = the offline build is fully functional and every proof holds.
 
 ---
 
@@ -238,22 +203,25 @@ pf_platform/           database, security, policies, observability adapters
 
 This is a reference implementation, not a certified production ERP:
 
-- Single tenant; demo identity resolved from seed data (no Keycloak/OIDC).
-- Local JSON/SQLite persistence instead of PostgreSQL + outbox.
-- Reasoning is a real **cyclic planner loop** (`pf_platform/planning`) with a pluggable provider; the shipped provider is deterministic/offline. A live `LiteLLMReasoningProvider` is included but not exercised without credentials.
-- Durable execution is implemented as an **append-only journal with checkpoint/resume, fork (time-travel) and deterministic replay** (`pf_platform/durable`). Temporal is the production backend (not deployed); the interface is stable so the swap is localised.
-- Memory is **hierarchical (working + episodic + semantic)** with deterministic embeddings and effective-date policy retrieval (`pf_platform/memory`). The default vector store is in-memory; a `PgVectorStore` adapter documents the pgvector mapping (PostgreSQL not deployed).
-- Sandboxing is **real process isolation** (`pf_platform/sandbox`): separate `python -I` interpreter, wall-clock timeout, output cap, POSIX rlimits. A VM/gVisor is the high-assurance upgrade.
-- A2A is implemented (`pf_platform/a2a`): strict envelope, capability card, FastAPI peer + client, idempotent message handling. ERPNext MCP server is not yet wired.
-- OPA adapter is designed for but not deployed; the policy evaluator mirrors the OPA contract.
-- Order-to-Cash is modelled in the architecture and roadmap (`docs/COMPLETION_PLAN.md`), not yet implemented in this slice.
-- No real payment rail or ERP write-back; settlement is recorded as an executed instruction.
+- Single tenant; demo identity from seed data (no Keycloak/OIDC yet).
+- Local SQLite/JSON persistence instead of PostgreSQL + outbox.
+- Reasoning is a real cyclic planner with a pluggable provider; shipped provider is deterministic/offline (LiteLLM adapter included).
+- Durable execution is a journal with resume/fork/replay; Temporal is the production backend (interface stable).
+- Memory is hierarchical with deterministic embeddings; `PgVectorStore` documents the pgvector mapping.
+- Sandboxing is real process isolation; VM/gVisor is the high‑assurance upgrade.
+- A2A is implemented; ERPNext adapter is implemented (live instance not provisioned).
+- OPA designed but not deployed; evaluator mirrors the Rego contract.
+- O2C is a deterministic domain slice; production hardening is sequenced.
+- Production backends are wired and proven offline; `docker compose up -d` + `scripts/doctor.py` run them for real.
+- No real payment rail; settlement is recorded as an executed instruction.
 
-See [`docs/COMPLETION_PLAN.md`](docs/COMPLETION_PLAN.md) for the full plan to close these gaps (O2C, Temporal, PostgreSQL/RLS, OPA, live provider) with per-phase definitions of done.
-
-Everything claimed above is covered by the code and tests in this repository.
+See [`docs/COMPLETION_PLAN.md`](docs/COMPLETION_PLAN.md) for the plan to close these gaps with per‑phase definitions of done. Everything claimed here is covered by the code and tests in this repository.
 
 ---
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Good first issues: a new MCP tool, an O2C invariant, or a golden‑set eval.
 
 ## License
 

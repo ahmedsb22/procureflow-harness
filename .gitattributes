@@ -1,0 +1,4 @@
+# GitHub Linguist: keep language stats accurate.
+# Generated lockfile and prose docs must not count as source code.
+package-lock.json linguist-generated=true
+*.md linguist-documentation=true
