@@ -13,7 +13,17 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 
-from apps.api.routers import admin, agents, approvals, audit, cases, invoices, o2c, policies, procurement
+from apps.api.routers import (
+    admin,
+    agents,
+    approvals,
+    audit,
+    cases,
+    invoices,
+    o2c,
+    policies,
+    procurement,
+)
 from domain.shared.errors import DomainError
 from pf_platform.database.models import Base
 from pf_platform.database.repositories import WorkspaceRepository
@@ -62,7 +72,10 @@ async def rate_limit(request: Request, call_next):
     client = request.client.host if request.client else "unknown"
     if not _rate_limiter.check(client):
         metrics.inc("rate_limited_total")
-        return JSONResponse(status_code=429, content={"error": "Too many requests", "code": "RATE_LIMITED"})
+        return JSONResponse(
+            status_code=429,
+            content={"error": "Too many requests", "code": "RATE_LIMITED"},
+        )
     return await call_next(request)
 
 

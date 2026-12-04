@@ -135,7 +135,13 @@ def evaluate_invoice_policy(context: PolicyContext, config: PolicyConfig) -> Pol
     checks.append(
         PolicyCheck(
             name="Three-way match",
-            status="PASS" if context.match.status == "MATCHED" else "FAIL" if match_failed else "WARN",
+            status=(
+                "PASS"
+                if context.match.status == "MATCHED"
+                else "FAIL"
+                if match_failed
+                else "WARN"
+            ),
             detail=match_detail,
         )
     )

@@ -18,7 +18,10 @@ _CAMEL_BOUNDARY = re.compile(r"_([a-z0-9])")
 
 def camelize(value: Any) -> Any:
     if isinstance(value, dict):
-        return {_CAMEL_BOUNDARY.sub(lambda m: m.group(1).upper(), str(key)): camelize(item) for key, item in value.items()}
+        return {
+            _CAMEL_BOUNDARY.sub(lambda m: m.group(1).upper(), str(key)): camelize(item)
+            for key, item in value.items()
+        }
     if isinstance(value, list):
         return [camelize(item) for item in value]
     return value

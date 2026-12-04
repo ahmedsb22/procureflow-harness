@@ -244,7 +244,13 @@ def run_invoice_pipeline(workspace: Workspace, invoice: Invoice, *, now: str) ->
             index=4,
             agent="match-agent",
             title="Deterministic three-way match",
-            status="OK" if match.status == "MATCHED" else "FAIL" if match.status == "INVALID" else "WARN",
+            status=(
+                "OK"
+                if match.status == "MATCHED"
+                else "FAIL"
+                if match.status == "INVALID"
+                else "WARN"
+            ),
             detail=(
                 f"Expected {match.expected_total_minor / 100:,.2f} {invoice.currency} vs invoiced "
                 f"{match.invoice_total_minor / 100:,.2f} {invoice.currency} · "
@@ -312,7 +318,13 @@ def run_invoice_pipeline(workspace: Workspace, invoice: Invoice, *, now: str) ->
             index=len(steps) + 1,
             agent="governance-agent",
             title="Policy-as-code evaluation",
-            status="FAIL" if decision.outcome == "DENY" else "WARN" if decision.outcome == "REQUIRE_APPROVAL" else "OK",
+            status=(
+                "FAIL"
+                if decision.outcome == "DENY"
+                else "WARN"
+                if decision.outcome == "REQUIRE_APPROVAL"
+                else "OK"
+            ),
             detail=decision.summary,
             tools=[
                 ToolCall(
@@ -322,7 +334,10 @@ def run_invoice_pipeline(workspace: Workspace, invoice: Invoice, *, now: str) ->
                         "policyVersion": config.version,
                         "amountMinor": invoice.total_minor,
                     },
-                    result=f"{decision.outcome} · {','.join(decision.reason_codes) or 'NO_FINDINGS'}",
+                    result=(
+                        f"{decision.outcome} · "
+                        f"{','.join(decision.reason_codes) or 'NO_FINDINGS'}"
+                    ),
                     duration_ms=9,
                 )
             ],
@@ -358,7 +373,10 @@ def run_invoice_pipeline(workspace: Workspace, invoice: Invoice, *, now: str) ->
             duration_ms=22,
         )
     else:
-        supervisor_detail = "Case blocked before any financial write. No payment instruction was created."
+        supervisor_detail = (
+            "Case blocked before any financial write. "
+            "No payment instruction was created."
+        )
         supervisor_tool = ToolCall(
             name="cases.block",
             args={"invoiceId": invoice.id, "reasonCodes": decision.reason_codes},
@@ -372,7 +390,13 @@ def run_invoice_pipeline(workspace: Workspace, invoice: Invoice, *, now: str) ->
             index=len(steps) + 1,
             agent="supervisor",
             title="Supervisor routing decision",
-            status="FAIL" if decision.outcome == "DENY" else "WARN" if decision.outcome == "REQUIRE_APPROVAL" else "OK",
+            status=(
+                "FAIL"
+                if decision.outcome == "DENY"
+                else "WARN"
+                if decision.outcome == "REQUIRE_APPROVAL"
+                else "OK"
+            ),
             detail=supervisor_detail,
             tools=[supervisor_tool],
             evidence_refs=[f"approval://{approval.id}"] if approval else [f"invoice://{invoice.id}"],

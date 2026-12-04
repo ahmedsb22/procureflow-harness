@@ -8,8 +8,8 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from apps.api.dependencies import RequestContext, context
 from apps.api.serialization import camelize, client_model
-from domain.shared.clock import now_iso
 from domain.compliance.domain.audit_chain import verify_audit_chain
+from domain.shared.clock import now_iso
 
 router = APIRouter(prefix="/audit", tags=["audit"])
 

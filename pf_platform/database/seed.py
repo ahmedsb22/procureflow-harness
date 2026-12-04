@@ -6,12 +6,12 @@ financial figure — and therefore every decision — stays identical.
 
 from __future__ import annotations
 
+from apps.agent_worker.pipeline import run_invoice_pipeline
 from domain.accounts_payable.application.ingestion import (
     IngestInvoiceInput,
     IngestLineInput,
     ingest_invoice,
 )
-from apps.agent_worker.pipeline import run_invoice_pipeline
 from domain.shared.clock import iso_offset
 from domain.shared.model import (
     GoodsReceipt,

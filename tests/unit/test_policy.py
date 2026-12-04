@@ -5,8 +5,8 @@ from domain.accounts_payable.domain.reconciliation import (
     ReconcileInputLine,
     reconcile,
 )
-from domain.shared.model import PolicyConfig
 from domain.shared.clock import iso_offset
+from domain.shared.model import PolicyConfig
 from pf_platform.policies.evaluator import PolicyContext, evaluate_invoice_policy
 
 

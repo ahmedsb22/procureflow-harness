@@ -138,7 +138,9 @@ def reconcile(payload: ReconcileInput) -> MatchResult:
     expected_total_minor = sum(line.expected_minor for line in lines)
     invoice_total_minor = sum(line.invoiced_minor for line in lines)
     quantity_variance_total = sum(line.quantity_variance for line in lines)
-    max_price_variance_pct = round(max((abs(line.price_variance_pct) for line in lines), default=0), 4)
+    max_price_variance_pct = round(
+        max((abs(line.price_variance_pct) for line in lines), default=0), 4
+    )
 
     status: MatchStatus = (
         "INVALID" if currency_mismatch else _roll_up([line.status for line in lines])

@@ -44,9 +44,9 @@ def approval_binding_hash(invoice: Invoice, policy_version: str) -> str:
 
 
 def approval_is_expired(approval: Approval, now: str) -> bool:
-    return datetime.fromisoformat(approval.expires_at.replace("Z", "+00:00")) <= datetime.fromisoformat(
-        now.replace("Z", "+00:00")
-    )
+    expires = datetime.fromisoformat(approval.expires_at.replace("Z", "+00:00"))
+    moment = datetime.fromisoformat(now.replace("Z", "+00:00"))
+    return expires <= moment
 
 
 def approval_matches_invoice(approval: Approval, invoice: Invoice) -> bool:
